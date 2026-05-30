@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FamilyWatch — Browser Test</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #0f0f13;
+    color: #e8e8f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+  h1 { font-size: 1.5rem; font-weight: 700; color: #a78bfa; margin-bottom: 4px; }
+  .subtitle { color: #6b7280; font-size: 0.85rem; margin-bottom: 28px; }
+
+  .card {
+    background: #18181f;
+    border: 1px solid #2a2a35;
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 480px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; color: #c4b5fd; }
+
+  input {
+    width: 100%;
+    background: #0f0f13;
+    border: 1px solid #2a2a35;
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #e8e8f0;
+    font-size: 1rem;
+    margin-bottom: 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: #7c3aed; }
+
+  button {
+    width: 100%;
+    padding: 11px;
+    border-radius: 8px;
+    border: none;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: #7c3aed; color: #fff; }
+  .btn-danger  { background: #dc2626; color: #fff; }
+  .btn-success { background: #059669; color: #fff; }
+
+  .code-display {
+    font-size: 2.5rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    color: #a78bfa;
+    text-align: center;
+    padding: 16px;
+    background: #0f0f13;
+    border-radius: 10px;
+    border: 1px dashed #4c1d95;
+    margin: 12px 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status {
+    font-size: 0.82rem;
+    padding: 7px 12px;
+    border-radius: 6px;
+    margin-top: 10px;
+    display: none;
+  }
+  .status.info    { background: #1e293b; color: #93c5fd; display: block; }
+  .status.success { background: #064e3b; color: #6ee7b7; display: block; }
+  .status.error   { background: #450a0a; color: #fca5a5; display: block; }
+
+  video {
+    width: 100%;
+    max-height: 280px;
+    border-radius: 10px;
+    background: #000;
+    margin-top: 12px;
+    display: none;
+  }
+  video.visible { display: block; }
+
+  .viewer-count {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #9ca3af;
+    margin-top: 6px;
+  }
+  .viewer-count span { color: #a78bfa; font-weight: 700; }
+
+  .log {
+    background: #0a0a0e;
+    border: 1px solid #1f1f28;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: #6b7280;
+    max-height: 160px;
+    overflow-y: auto;
+    margin-top: 16px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .log .ts { color: #374151; }
+  .log .ev { color: #7c3aed; }
+  .log .ok { color: #059669; }
+  .log .err { color: #dc2626; }
+</style>
+</head>
+<body>
+
+<h1>📡 FamilyWatch</h1>
+<p class="subtitle">Browser Test Client — open two tabs to test</p>
+
+<!-- SERVER CONFIG -->
+<div class="card">
+  <h2>⚙️ Server</h2>
+  <input id="serverUrl" type="text" placeholder="Server URL (e.g. http://localhost:3000)" value="http://localhost:3000" />
+  <button class="btn-primary" id="connectBtn" onclick="connectToServer()">Connect to Server</button>
+  <div id="serverStatus" class="status"></div>
+</div>
+
+<!-- SENDER -->
+<div class="card">
+  <h2>📷 Sender (Camera Tab)</h2>
+  <button class="btn-success" id="startBtn" onclick="startSender()" disabled>Start Monitoring</button>
+  <div id="roomCode" class="code-display" style="display:none"></div>
+  <div id="viewerCount" class="viewer-count" style="display:none">Viewers: <span id="vCount">0</span></div>
+  <video id="localVideo" autoplay muted playsinline></video>
+  <button class="btn-danger" id="stopBtn" onclick="stopSender()" disabled style="margin-top:10px">Stop</button>
+  <div id="senderStatus" class="status"></div>
+</div>
+
+<!-- VIEWER -->
+<div class="card">
+  <h2>👁️ Viewer (Family Tab)</h2>
+  <input id="codeInput" type="text" placeholder="Enter 6-digit room code" maxlength="6" />
+  <button class="btn-primary" id="joinBtn" onclick="joinRoom()" disabled>Join Stream</button>
+  <video id="remoteVideo" autoplay playsinline></video>
+  <button class="btn-danger" id="leaveBtn" onclick="leaveRoom()" disabled style="margin-top:10px">Leave</button>
+  <div id="viewerStatus" class="status"></div>
+</div>
+
+<!-- DEBUG LOG -->
+<div class="card">
+  <h2>🪲 Event Log</h2>
+  <div id="log" class="log">Waiting…\n</div>
+</div>
+
+<!-- Socket.io CDN -->
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+// ─── Config ────────────────────────────────────────────────────────────────
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' }
+  // Add your Metered.ca TURN credentials here when testing across networks:
+  // { urls: 'turn:standard.relay.metered.ca:80', username: 'YOUR_USER', credential: 'YOUR_CRED' }
+];
+
+// ─── State ──────────────────────────────────────────────────────────────────
+let socket = null;
+let localStream = null;
+let senderPeerConnections = {}; // viewerSocketId -> RTCPeerConnection (sender side)
+let viewerPeerConnection = null; // single PC on viewer side
+let myRole = null;
+let myCode = null;
+
+// ─── Logger ─────────────────────────────────────────────────────────────────
+function log(msg, type = '') {
+  const el = document.getElementById('log');
+  const ts = new Date().toTimeString().slice(0, 8);
+  const cssClass = type === 'ok' ? 'ok' : type === 'err' ? 'err' : type === 'ev' ? 'ev' : 'ts';
+  el.innerHTML += `<span class="ts">[${ts}]</span> <span class="${cssClass}">${msg}</span>\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = `status ${type}`;
+}
+
+// ─── Connect to server ───────────────────────────────────────────────────────
+function connectToServer() {
+  const url = document.getElementById('serverUrl').value.trim();
+  if (!url) return;
+
+  if (socket) { socket.disconnect(); }
+
+  socket = io(url, { transports: ['websocket', 'polling'] });
+
+  socket.on('connect', () => {
+    log(`Connected to server as ${socket.id}`, 'ok');
+    setStatus('serverStatus', `✅ Connected (${socket.id})`, 'success');
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('joinBtn').disabled = false;
+    bindSocketEvents();
+  });
+
+  socket.on('connect_error', (err) => {
+    log(`Connection error: ${err.message}`, 'err');
+    setStatus('serverStatus', `❌ ${err.message}`, 'error');
+  });
+
+  socket.on('disconnect', () => {
+    log('Disconnected from server', 'err');
+    setStatus('serverStatus', '⚠️ Disconnected', 'error');
+  });
+}
+
+// ─── Socket events ───────────────────────────────────────────────────────────
+function bindSocketEvents() {
+
+  // ── Sender gets room code
+  socket.on('room-created', ({ code }) => {
+    myCode = code;
+    const el = document.getElementById('roomCode');
+    el.textContent = code;
+    el.style.display = 'block';
+    document.getElementById('viewerCount').style.display = 'block';
+    document.getElementById('stopBtn').disabled = false;
+    setStatus('senderStatus', '📡 Streaming — share the code above', 'success');
+    log(`Room created: ${code}`, 'ok');
+  });
+
+  // ── Viewer joined → sender creates offer
+  socket.on('viewer-joined', async ({ viewerSocketId, viewerCount }) => {
+    log(`viewer-joined: ${viewerSocketId}`, 'ev');
+    document.getElementById('vCount').textContent = viewerCount;
+    await createOfferForViewer(viewerSocketId);
+  });
+
+  // ── Sender receives viewer left
+  socket.on('viewer-left', ({ viewerSocketId, viewerCount }) => {
+    log(`viewer-left: ${viewerSocketId}`, 'ev');
+    document.getElementById('vCount').textContent = viewerCount;
+    if (senderPeerConnections[viewerSocketId]) {
+      senderPeerConnections[viewerSocketId].close();
+      delete senderPeerConnections[viewerSocketId];
+    }
+  });
+
+  // ── Viewer receives offer from sender
+  socket.on('offer', async ({ senderSocketId, sdp }) => {
+    log(`Received offer from ${senderSocketId}`, 'ev');
+    await handleOffer(senderSocketId, sdp);
+  });
+
+  // ── Sender receives answer from viewer
+  socket.on('answer', async ({ viewerSocketId, sdp }) => {
+    log(`Received answer from ${viewerSocketId}`, 'ev');
+    const pc = senderPeerConnections[viewerSocketId];
+    if (pc) {
+      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+    }
+  });
+
+  // ── ICE candidate exchange
+  socket.on('ice-candidate', async ({ fromSocketId, candidate }) => {
+    log(`ICE from ${fromSocketId}`, 'ev');
+    if (myRole === 'sender') {
+      const pc = senderPeerConnections[fromSocketId];
+      if (pc && candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+    } else if (myRole === 'viewer' && viewerPeerConnection && candidate) {
+      await viewerPeerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+    }
+  });
+
+  // ── Join success → viewer knows sender socket ID
+  socket.on('join-success', ({ senderSocketId, viewerCount }) => {
+    log(`Joined room. Sender: ${senderSocketId}, viewers: ${viewerCount}`, 'ok');
+    setStatus('viewerStatus', '⏳ Waiting for stream…', 'info');
+  });
+
+  socket.on('join-error', ({ message }) => {
+    log(`Join error: ${message}`, 'err');
+    setStatus('viewerStatus', `❌ ${message}`, 'error');
+  });
+
+  socket.on('sender-disconnected', () => {
+    log('Sender disconnected', 'err');
+    setStatus('viewerStatus', '⚠️ Sender disconnected. Try rejoining.', 'error');
+    document.getElementById('remoteVideo').classList.remove('visible');
+    if (viewerPeerConnection) { viewerPeerConnection.close(); viewerPeerConnection = null; }
+  });
+}
+
+// ─── Sender logic ─────────────────────────────────────────────────────────────
+async function startSender() {
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    const vid = document.getElementById('localVideo');
+    vid.srcObject = localStream;
+    vid.classList.add('visible');
+
+    myRole = 'sender';
+    socket.emit('create-room');
+    document.getElementById('startBtn').disabled = true;
+    log('Camera started, creating room…', 'ok');
+  } catch (err) {
+    log(`Camera error: ${err.message}`, 'err');
+    setStatus('senderStatus', `❌ Camera: ${err.message}`, 'error');
+  }
+}
+
+async function createOfferForViewer(viewerSocketId) {
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  senderPeerConnections[viewerSocketId] = pc;
+
+  // Add local tracks
+  localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+  // ICE trickle
+  pc.onicecandidate = ({ candidate }) => {
+    if (candidate) {
+      socket.emit('ice-candidate', { targetSocketId: viewerSocketId, candidate });
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    log(`PC state (→${viewerSocketId.slice(-4)}): ${pc.connectionState}`, 'ev');
+  };
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  socket.emit('offer', { viewerSocketId, sdp: pc.localDescription });
+  log(`Sent offer to viewer ${viewerSocketId}`, 'ev');
+}
+
+function stopSender() {
+  localStream?.getTracks().forEach(t => t.stop());
+  localStream = null;
+  Object.values(senderPeerConnections).forEach(pc => pc.close());
+  senderPeerConnections = {};
+  document.getElementById('localVideo').classList.remove('visible');
+  document.getElementById('roomCode').style.display = 'none';
+  document.getElementById('viewerCount').style.display = 'none';
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+  setStatus('senderStatus', 'Stopped.', 'info');
+  myRole = null;
+  myCode = null;
+  log('Sender stopped', 'ev');
+}
+
+// ─── Viewer logic ─────────────────────────────────────────────────────────────
+async function joinRoom() {
+  const code = document.getElementById('codeInput').value.trim();
+  if (code.length !== 6) {
+    setStatus('viewerStatus', '⚠️ Enter a 6-digit code', 'error');
+    return;
+  }
+  myRole = 'viewer';
+  socket.emit('join-room', { code });
+  document.getElementById('joinBtn').disabled = true;
+  document.getElementById('leaveBtn').disabled = false;
+  log(`Joining room ${code}…`, 'ev');
+}
+
+async function handleOffer(senderSocketId, sdp) {
+  if (viewerPeerConnection) {
+    viewerPeerConnection.close();
+  }
+
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  viewerPeerConnection = pc;
+
+  pc.onicecandidate = ({ candidate }) => {
+    if (candidate) {
+      socket.emit('ice-candidate', { targetSocketId: senderSocketId, candidate });
+    }
+  };
+
+  pc.ontrack = (event) => {
+    log('Got remote track — stream live!', 'ok');
+    const vid = document.getElementById('remoteVideo');
+    vid.srcObject = event.streams[0];
+    vid.classList.add('visible');
+    setStatus('viewerStatus', '✅ Stream live', 'success');
+  };
+
+  pc.onconnectionstatechange = () => {
+    log(`Viewer PC state: ${pc.connectionState}`, 'ev');
+  };
+
+  await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  socket.emit('answer', { senderSocketId, sdp: pc.localDescription });
+  log('Sent answer to sender', 'ev');
+}
+
+function leaveRoom() {
+  if (viewerPeerConnection) { viewerPeerConnection.close(); viewerPeerConnection = null; }
+  document.getElementById('remoteVideo').classList.remove('visible');
+  document.getElementById('joinBtn').disabled = false;
+  document.getElementById('leaveBtn').disabled = true;
+  setStatus('viewerStatus', 'Left stream.', 'info');
+  myRole = null;
+  log('Viewer left room', 'ev');
+}
+</script>
+</body>
+</html>
